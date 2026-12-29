@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#10131d"><title>Lyan — Character Viewer</title>
+<style>
+:root{color-scheme:dark;font-family:Inter,system-ui,sans-serif;background:#10131d;color:#eef1fa}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 25%,#252b40 0,#151a29 48%,#0d1018 100%)}
+header{padding:18px 18px 10px;max-width:900px;margin:auto}h1{font-size:21px;margin:0 0 4px;letter-spacing:.02em}p{margin:0;color:#aab3c8;font-size:13px;line-height:1.5}
+main{max-width:900px;margin:auto;padding:8px 14px 26px}.stage{height:min(68vh,650px);min-height:390px;position:relative;border:1px solid #343c53;border-radius:18px;overflow:hidden;background:linear-gradient(180deg,#1b2234,#111723);box-shadow:0 18px 55px #0006}
+canvas{width:100%;height:100%;display:block;touch-action:none}.hint{position:absolute;left:12px;top:12px;padding:7px 10px;border-radius:9px;background:#0b0f19b8;color:#cbd3e5;font-size:11px;pointer-events:none}
+.controls{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;padding:13px 0}
+button{border:1px solid #49536d;background:#252d42;color:#f1f3fa;border-radius:11px;padding:11px 16px;font-weight:650;font-size:14px;min-width:48px}
+button:active{background:#465170;transform:scale(.98)}.primary{background:#6654a5;border-color:#8876ca}
+.info{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:4px}.tile{border:1px solid #30394f;background:#171e2d;border-radius:12px;padding:12px}.tile b{display:block;font-size:12px;color:#dfe4f2;margin-bottom:4px}.tile span{font-size:12px;color:#aab4ca;line-height:1.45}
+.note{font-size:11px;color:#8994aa;text-align:center;margin:14px 4px 0}
+@media(max-width:480px){.stage{height:62vh;min-height:370px}.info{grid-template-columns:1fr 1fr}button{padding:10px 13px}}
+</style></head>
+<body>
+<header><h1>LYAN <span style="color:#a997e9">/ CHARACTER VIEWER</span></h1><p>Visualizador do modelo procedural com malha facial mais densa e iluminação suave. Arraste para girar e use os controles para aproximar.</p></header>
+<main>
+<section class="stage"><canvas id="view" aria-label="Visualização 3D do personagem Lyan"></canvas><div class="hint">ARRASTE PARA GIRAR · PINÇA / BOTÕES PARA ZOOM</div></section>
+<div class="controls">
+<button id="left" aria-label="Girar para esquerda">↶</button><button id="minus" aria-label="Diminuir zoom">−</button><button id="plus" aria-label="Aumentar zoom">＋</button><button id="right" aria-label="Girar para direita">↷</button><button id="reset" class="primary">Vista inicial</button>
+</div>
+<section class="info">
+<div class="tile"><b>VISUAL</b><span>Cabelo preto arroxeado em camadas, franja assimétrica cobrindo um olho, olho cinza com contorno anime e expressão neutra.</span></div>
+<div class="tile"><b>ROUPA</b><span>Blazer preto com detalhes claros, camisa branca, gravata solta, calça social e sapatos escuros.</span></div>
+<div class="tile"><b>DETALHES</b><span>Emblema escolar, mãos visíveis com dedos definidos e luva preta inspirada no visual de Leon Kennedy.</span></div>
+<div class="tile"><b>PROPORÇÃO</b><span>Altura de referência: 1,72 m. Silhueta jovem e compacta.</span></div>
+</section>
+<p class="note">Prévia isolada do modelo de Lyan. Este visualizador contém apenas os dados do personagem Lyan. A iluminação suaviza as superfícies, mas ainda não é escultura 3D final nem acabamento MiSide/Genshin.</p>
+</main>
+<script type="module">
+import {createCharacter} from "./lyan-model.js";
+const canvas=document.querySelector("#view"),ctx=canvas.getContext("2d"),mesh=createCharacter("Lyan");
+let rotX=-.12,rotY=.48,zoom=1,drag=null,pointers=new Map(),pinchStart=0;
+const project=v=>{const c=Math.cos(rotX),s=Math.sin(rotX),c2=Math.cos(rotY),s2=Math.sin(rotY);const x=v[0]*c2-v[2]*s2,z=v[0]*s2+v[2]*c2,y=v[1]*c-z*s,z2=v[1]*s+z*c;const scale=Math.min(canvas.clientWidth,canvas.clientHeight)*.63*zoom,depth=1/(2.8+z2*.22);return [canvas.clientWidth/2+x*scale*depth,canvas.clientHeight*.53-y*scale*depth,z2]};
+function resize(){const dpr=Math.min(devicePixelRatio||1,2),w=canvas.clientWidth,h=canvas.clientHeight;canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);draw()}
+function draw(){const w=canvas.clientWidth,h=canvas.clientHeight;ctx.clearRect(0,0,w,h);const g=ctx.createRadialGradient(w*.5,h*.45,5,w*.5,h*.5,Math.max(w,h)*.7);g.addColorStop(0,"#273149");g.addColorStop(1,"#111723");ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
+ctx.strokeStyle="#ffffff0b";ctx.lineWidth=1;for(let x=w/2%36;x<w;x+=36){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,h);ctx.stroke()}for(let y=h*.53%36;y<h;y+=36){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke()}
+const pts=mesh.vertices.map(project);const faces=mesh.faces.map((f,i)=>({i,f,p:f.map(v=>pts[v]),z:f.reduce((s,v)=>s+pts[v][2],0)/f.length})).sort((a,b)=>a.z-b.z);
+function lit(hex,f){const m=/^#([0-9a-f]{6})$/i.exec(hex||"");if(!m)return hex||"#777";const n=parseInt(m[1],16),r=n>>16,g=(n>>8)&255,b=n&255,k=Math.max(.72,Math.min(1.12,f));return "rgb("+[r,g,b].map(v=>Math.round(Math.max(0,Math.min(255,v*k)))).join(",")+")"}
+for(const o of faces){ctx.beginPath();o.p.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.closePath();const a=mesh.vertices[o.f[0]],b=mesh.vertices[o.f[1]],c=mesh.vertices[o.f[2]],u=b.map((v,i)=>v-a[i]),v=c.map((x,i)=>x-a[i]),n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],nl=Math.hypot(...n)||1,light=Math.abs((n[0]*-.32+n[1]*.82+n[2]*-.48)/nl),factor=.79+light*.27,group=mesh.faceGroups?.[o.i]||"",base=mesh.faceMaterials[o.i]||"#777";ctx.fillStyle=lit(base,factor);ctx.globalAlpha=.985;ctx.fill();ctx.globalAlpha=1;if(/emblem|crest|button|pin|tie|piping|stitch|crease|seam/.test(group)){ctx.strokeStyle=lit(base,.62);ctx.lineWidth=.35;ctx.stroke()}}
+ctx.beginPath();ctx.ellipse(w/2,h*.91,Math.min(w*.22,105),9,0,0,Math.PI*2);ctx.fillStyle="#05070c77";ctx.fill();
+}
+canvas.addEventListener("pointerdown",e=>{canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,[e.clientX,e.clientY]);if(pointers.size===1)drag={x:e.clientX,y:e.clientY};if(pointers.size===2){const a=[...pointers.values()];pinchStart=Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1]);drag=null}});
+canvas.addEventListener("pointermove",e=>{if(!pointers.has(e.pointerId))return;pointers.set(e.pointerId,[e.clientX,e.clientY]);if(pointers.size===2){const a=[...pointers.values()],d=Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1]);if(pinchStart>0)zoom=Math.max(.55,Math.min(2.4,zoom*d/pinchStart));pinchStart=d;draw();return}if(drag){const dx=e.clientX-drag.x,dy=e.clientY-drag.y;rotY+=dx*.009;rotX=Math.max(-1.1,Math.min(1.1,rotX+dy*.007));drag={x:e.clientX,y:e.clientY};draw()}});
+function end(e){pointers.delete(e.pointerId);if(pointers.size<2)pinchStart=0;if(!pointers.size)drag=null}canvas.addEventListener("pointerup",end);canvas.addEventListener("pointercancel",end);
+canvas.addEventListener("wheel",e=>{e.preventDefault();zoom=Math.max(.55,Math.min(2.4,zoom*(e.deltaY<0?1.08:.92)));draw()},{passive:false});
+document.querySelector("#plus").onclick=()=>{zoom=Math.min(2.4,zoom*1.15);draw()};document.querySelector("#minus").onclick=()=>{zoom=Math.max(.55,zoom/1.15);draw()};
+document.querySelector("#left").onclick=()=>{rotY-=.28;draw()};document.querySelector("#right").onclick=()=>{rotY+=.28;draw()};
+document.querySelector("#reset").onclick=()=>{rotX=-.12;rotY=.48;zoom=1;draw()};
+new ResizeObserver(resize).observe(canvas);resize();
+</script></body></html>
